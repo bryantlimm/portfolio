@@ -1,7 +1,11 @@
 // src/pages/BookkeepingData.jsx
+
 import React, { useState, useEffect } from 'react';
 import { db, auth } from '../firebase';
-import { collection, query, where, orderBy, getDocs, Timestamp } from 'firebase/firestore';
+import {
+  collection, query, where, orderBy, getDocs,
+  Timestamp, doc, updateDoc, deleteDoc
+} from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
@@ -28,29 +32,281 @@ const CATEGORY_COLORS = {
   other: '#94a3b8',
 };
 
-const CATEGORY_BG = {
-  food: '#fff7ed',
-  transport: '#eff6ff',
-  offering: '#faf5ff',
-  shopping: '#fffbeb',
-  bills: '#fef2f2',
-  health: '#f0fdf4',
-  entertainment: '#ecfeff',
-  other: '#f8fafc',
-};
-
 const fmt = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
 
+// ── Edit Modal ──────────────────────────────────────────────────────────────
+const EditModal = ({ entry, onClose, onSave }) => {
+  const [desc, setDesc] = useState(entry.description || '');
+  const [amount, setAmount] = useState(String(entry.amount || ''));
+  const [type, setType] = useState(entry.type || 'expense');
+  const [category, setCategory] = useState(entry.category?.split(':')[0].trim() || 'other');
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (!desc.trim() || !amount || isNaN(Number(amount))) return;
+    setSaving(true);
+    try {
+      await onSave(entry.id, {
+        description: desc.trim(),
+        amount: Number(amount),
+        type,
+        category,
+      });
+      onClose();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <style>{`
+        .em-overlay {
+          position: fixed; inset: 0; z-index: 200;
+          background: rgba(15,23,42,0.45);
+          display: flex; align-items: center; justify-content: center;
+          padding: 16px;
+          backdrop-filter: blur(3px);
+          animation: em-fade-in 0.15s ease;
+        }
+        @keyframes em-fade-in { from { opacity: 0 } to { opacity: 1 } }
+        .em-card {
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: var(--radius);
+          padding: 24px;
+          width: 100%; max-width: 420px;
+          box-shadow: 0 20px 60px rgba(0,0,0,0.18);
+          animation: em-slide-up 0.18s cubic-bezier(0.16,1,0.3,1);
+        }
+        @keyframes em-slide-up {
+          from { transform: translateY(16px); opacity: 0 }
+          to   { transform: translateY(0);    opacity: 1 }
+        }
+        .em-title {
+          font-size: 16px; font-weight: 800; color: var(--text);
+          margin-bottom: 20px; letter-spacing: -0.3px;
+        }
+        .em-field { margin-bottom: 14px; }
+        .em-label {
+          display: block;
+          font-size: 10px; font-weight: 700; letter-spacing: 0.7px;
+          text-transform: uppercase; color: var(--text3);
+          margin-bottom: 5px;
+        }
+        .em-input, .em-select {
+          width: 100%; height: 40px; padding: 0 12px;
+          background: var(--surface2);
+          border: 1px solid var(--border2);
+          border-radius: var(--radius-sm);
+          font-family: var(--font); font-size: 14px; color: var(--text);
+          outline: none; transition: border-color 0.15s;
+        }
+        .em-input:focus, .em-select:focus { border-color: var(--blue); }
+        .em-type-row { display: flex; gap: 8px; }
+        .em-type-btn {
+          flex: 1; height: 40px;
+          border-radius: var(--radius-sm);
+          border: 1px solid var(--border2);
+          font-family: var(--font); font-size: 13px; font-weight: 600;
+          cursor: pointer; transition: all 0.15s;
+          background: var(--surface2); color: var(--text3);
+        }
+        .em-type-btn.active-income {
+          background: var(--blue-dim); border-color: var(--blue); color: var(--blue);
+        }
+        .em-type-btn.active-expense {
+          background: var(--red-dim); border-color: var(--red); color: var(--red);
+        }
+        .em-actions { display: flex; gap: 8px; margin-top: 20px; }
+        .em-cancel-btn {
+          flex: 1; height: 40px;
+          background: var(--surface2); border: 1px solid var(--border2);
+          color: var(--text2); font-family: var(--font); font-size: 13px;
+          font-weight: 600; cursor: pointer; border-radius: var(--radius-sm);
+          transition: all 0.15s;
+        }
+        .em-cancel-btn:hover { border-color: var(--text3); }
+        .em-save-btn {
+          flex: 2; height: 40px;
+          background: var(--blue); border: none; color: #fff;
+          font-family: var(--font); font-size: 13px; font-weight: 700;
+          cursor: pointer; border-radius: var(--radius-sm);
+          transition: all 0.15s; opacity: 1;
+        }
+        .em-save-btn:hover:not(:disabled) { background: #1d4ed8; }
+        .em-save-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      `}</style>
+      <div className="em-overlay" onClick={(ev) => ev.target === ev.currentTarget && onClose()}>
+        <div className="em-card">
+          <div className="em-title">Edit Entry</div>
+
+          <div className="em-field">
+            <label className="em-label">Type</label>
+            <div className="em-type-row">
+              {['income', 'expense'].map(t => (
+                <button
+                  key={t}
+                  className={`em-type-btn ${type === t ? `active-${t}` : ''}`}
+                  onClick={() => setType(t)}
+                >
+                  {t === 'income' ? '+ Income' : '− Expense'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="em-field">
+            <label className="em-label">Description</label>
+            <input
+              className="em-input"
+              value={desc}
+              onChange={e => setDesc(e.target.value)}
+              placeholder="What was this for?"
+            />
+          </div>
+
+          <div className="em-field">
+            <label className="em-label">Category</label>
+            <select className="em-select" value={category} onChange={e => setCategory(e.target.value)}>
+              {Object.entries(CATEGORY_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="em-field">
+            <label className="em-label">Amount (IDR)</label>
+            <input
+              className="em-input"
+              type="number"
+              min="0"
+              value={amount}
+              onChange={e => setAmount(e.target.value)}
+              placeholder="0"
+            />
+          </div>
+
+          <div className="em-actions">
+            <button className="em-cancel-btn" onClick={onClose}>Cancel</button>
+            <button
+              className="em-save-btn"
+              onClick={handleSave}
+              disabled={saving || !desc.trim() || !amount}
+            >
+              {saving ? 'Saving…' : 'Save Changes'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+};
+
+// ── Delete Confirm Modal ─────────────────────────────────────────────────────
+const DeleteModal = ({ entry, onClose, onConfirm }) => {
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await onConfirm(entry.id);
+      onClose();
+    } catch (err) {
+      console.error(err);
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <>
+      <style>{`
+        .dm-overlay {
+          position: fixed; inset: 0; z-index: 200;
+          background: rgba(15,23,42,0.45);
+          display: flex; align-items: center; justify-content: center;
+          padding: 16px;
+          backdrop-filter: blur(3px);
+          animation: em-fade-in 0.15s ease;
+        }
+        .dm-card {
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: var(--radius);
+          padding: 24px;
+          width: 100%; max-width: 360px;
+          box-shadow: 0 20px 60px rgba(0,0,0,0.18);
+          animation: em-slide-up 0.18s cubic-bezier(0.16,1,0.3,1);
+          text-align: center;
+        }
+        .dm-icon {
+          width: 48px; height: 48px;
+          background: var(--red-dim);
+          border-radius: 50%;
+          display: flex; align-items: center; justify-content: center;
+          font-size: 22px;
+          margin: 0 auto 16px;
+        }
+        .dm-title { font-size: 16px; font-weight: 800; color: var(--text); margin-bottom: 8px; }
+        .dm-desc { font-size: 13px; color: var(--text3); margin-bottom: 6px; line-height: 1.5; }
+        .dm-entry-name {
+          font-size: 13px; font-weight: 600; color: var(--text2);
+          background: var(--surface2); border: 1px solid var(--border);
+          border-radius: var(--radius-sm); padding: 8px 12px;
+          margin-bottom: 20px;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .dm-actions { display: flex; gap: 8px; }
+        .dm-cancel {
+          flex: 1; height: 40px;
+          background: var(--surface2); border: 1px solid var(--border2);
+          color: var(--text2); font-family: var(--font); font-size: 13px;
+          font-weight: 600; cursor: pointer; border-radius: var(--radius-sm);
+        }
+        .dm-delete {
+          flex: 1; height: 40px;
+          background: var(--red); border: none; color: #fff;
+          font-family: var(--font); font-size: 13px; font-weight: 700;
+          cursor: pointer; border-radius: var(--radius-sm);
+          transition: all 0.15s;
+        }
+        .dm-delete:hover:not(:disabled) { background: #b91c1c; }
+        .dm-delete:disabled { opacity: 0.5; cursor: not-allowed; }
+      `}</style>
+      <div className="dm-overlay" onClick={(ev) => ev.target === ev.currentTarget && onClose()}>
+        <div className="dm-card">
+          <div className="dm-icon">🗑️</div>
+          <div className="dm-title">Delete Entry?</div>
+          <div className="dm-desc">This action cannot be undone.</div>
+          <div className="dm-entry-name">{entry.description}</div>
+          <div className="dm-actions">
+            <button className="dm-cancel" onClick={onClose}>Cancel</button>
+            <button className="dm-delete" onClick={handleDelete} disabled={deleting}>
+              {deleting ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+};
+
+// ── Main Component ───────────────────────────────────────────────────────────
 const BookkeepingData = () => {
   const [entries, setEntries] = useState([]);
   const [overallBalance, setOverallBalance] = useState(0);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState('transactions');
+  const [editEntry, setEditEntry] = useState(null);
+  const [deleteEntry, setDeleteEntry] = useState(null);
   const [startDate, setStartDate] = useState(() => {
     const d = new Date(); d.setDate(1);
     return d.toISOString().split('T')[0];
   });
   const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
+
   const navigate = useNavigate();
 
   useEffect(() => { fetchData(); }, [startDate, endDate]);
@@ -69,7 +325,6 @@ const BookkeepingData = () => {
       const snap = await getDocs(q);
       setEntries(snap.docs.map(d => ({ id: d.id, ...d.data() })));
 
-      // all time balance
       const allSnap = await getDocs(collection(db, 'bookkeeping'));
       const allEntries = allSnap.docs.map(d => d.data());
       const allIncome = allEntries.filter(e => e.type === 'income').reduce((s, e) => s + e.amount, 0);
@@ -79,11 +334,20 @@ const BookkeepingData = () => {
     finally { setLoading(false); }
   };
 
+  const handleEdit = async (id, updates) => {
+    await updateDoc(doc(db, 'bookkeeping', id), updates);
+    await fetchData();
+  };
+
+  const handleDelete = async (id) => {
+    await deleteDoc(doc(db, 'bookkeeping', id));
+    await fetchData();
+  };
+
   const expenses = entries.filter(e => e.type === 'expense');
   const incomes = entries.filter(e => e.type === 'income');
   const totalExpense = expenses.reduce((s, e) => s + e.amount, 0);
   const totalIncome = incomes.reduce((s, e) => s + e.amount, 0);
-  // const periodBalance = totalIncome - totalExpense;
 
   const categoryTotals = expenses.reduce((acc, e) => {
     const cat = e.category?.split(':')[0].trim() || 'other';
@@ -132,9 +396,7 @@ const BookkeepingData = () => {
     <>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap');
-
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
         :root {
           --bg: #f1f5f9;
           --surface: #ffffff;
@@ -156,9 +418,7 @@ const BookkeepingData = () => {
           --radius: 14px;
           --radius-sm: 8px;
         }
-
         body { background: var(--bg); }
-
         .bd-page {
           min-height: 100vh;
           background: var(--bg);
@@ -166,8 +426,6 @@ const BookkeepingData = () => {
           color: var(--text);
           -webkit-font-smoothing: antialiased;
         }
-
-        /* ── Topbar ── */
         .bd-topbar {
           background: var(--surface);
           border-bottom: 1px solid var(--border);
@@ -180,444 +438,229 @@ const BookkeepingData = () => {
           top: 0;
           z-index: 100;
         }
-
         .bd-logo {
-          font-size: 16px;
-          font-weight: 800;
-          color: var(--text);
-          letter-spacing: -0.4px;
-          display: flex;
-          align-items: center;
-          gap: 8px;
+          font-size: 16px; font-weight: 800; color: var(--text);
+          letter-spacing: -0.4px; display: flex; align-items: center; gap: 8px;
         }
-
         .bd-logo-dot {
-          width: 8px; height: 8px;
-          border-radius: 50%;
-          background: var(--blue);
-          box-shadow: 0 0 8px var(--blue);
+          width: 8px; height: 8px; border-radius: 50%;
+          background: var(--blue); box-shadow: 0 0 8px var(--blue);
         }
-
         .bd-topbar-right { display: flex; align-items: center; gap: 8px; }
-
         .bd-nav-btn {
-          height: 34px;
-          padding: 0 14px;
-          background: var(--blue-dim);
-          border: 1px solid rgba(79,140,255,0.25);
-          color: var(--blue);
-          font-family: var(--font);
-          font-size: 13px;
-          font-weight: 600;
-          cursor: pointer;
-          border-radius: var(--radius-sm);
-          transition: all 0.18s;
-          white-space: nowrap;
+          height: 34px; padding: 0 14px;
+          background: var(--blue-dim); border: 1px solid rgba(79,140,255,0.25);
+          color: var(--blue); font-family: var(--font); font-size: 13px;
+          font-weight: 600; cursor: pointer; border-radius: var(--radius-sm);
+          transition: all 0.18s; white-space: nowrap;
         }
-
         .bd-nav-btn:hover { background: var(--blue); color: #fff; }
-
         .bd-signout-btn {
-          height: 34px;
-          padding: 0 12px;
-          background: transparent;
-          border: 1px solid var(--border2);
-          color: var(--text3);
-          font-family: var(--font);
-          font-size: 13px;
-          font-weight: 500;
-          cursor: pointer;
-          border-radius: var(--radius-sm);
+          height: 34px; padding: 0 12px;
+          background: transparent; border: 1px solid var(--border2);
+          color: var(--text3); font-family: var(--font); font-size: 13px;
+          font-weight: 500; cursor: pointer; border-radius: var(--radius-sm);
           transition: all 0.18s;
         }
-
         .bd-signout-btn:hover { border-color: var(--red); color: var(--red); }
-
-        /* ── Main ── */
-        .bd-main {
-          max-width: 900px;
-          margin: 0 auto;
-          padding: 20px 16px 60px;
-        }
-
-        /* ── Summary cards ── */
+        .bd-main { max-width: 900px; margin: 0 auto; padding: 20px 16px 60px; }
         .bd-summary-cards {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 10px;
-          margin-bottom: 16px;
+          display: grid; grid-template-columns: repeat(4, 1fr);
+          gap: 10px; margin-bottom: 16px;
         }
-
         .bd-summary-card {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
-          padding: 14px 16px;
-          position: relative;
-          overflow: hidden;
+          background: var(--surface); border: 1px solid var(--border);
+          border-radius: var(--radius); padding: 14px 16px;
+          position: relative; overflow: hidden;
         }
-
         .bd-summary-card::before {
-          content: '';
-          position: absolute;
-          top: 0; left: 0; right: 0;
-          height: 2px;
-          border-radius: 2px 2px 0 0;
+          content: ''; position: absolute; top: 0; left: 0; right: 0;
+          height: 2px; border-radius: 2px 2px 0 0;
         }
-
         .bd-summary-card.card-income::before { background: var(--blue); }
         .bd-summary-card.card-expense::before { background: var(--red); }
         .bd-summary-card.card-balance::before { background: var(--green); }
         .bd-summary-card.card-entries::before { background: var(--text3); }
-
         .bd-summary-label {
-          font-size: 10px;
-          font-weight: 700;
-          color: var(--text3);
-          letter-spacing: 0.8px;
-          text-transform: uppercase;
-          margin-bottom: 8px;
+          font-size: 10px; font-weight: 700; color: var(--text3);
+          letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 8px;
         }
-
         .bd-summary-amount {
-          font-family: var(--mono);
-          font-size: 15px;
-          font-weight: 500;
-          letter-spacing: -0.3px;
-          line-height: 1.2;
+          font-family: var(--mono); font-size: 15px; font-weight: 500;
+          letter-spacing: -0.3px; line-height: 1.2;
         }
-
-        .bd-summary-sub {
-          font-size: 10px;
-          color: var(--text3);
-          margin-top: 4px;
-        }
-
-        /* ── Filter bar ── */
+        .bd-summary-sub { font-size: 10px; color: var(--text3); margin-top: 4px; }
         .bd-filter-bar {
-          display: flex;
-          align-items: flex-end;
-          gap: 10px;
-          margin-bottom: 16px;
-          flex-wrap: wrap;
+          display: flex; align-items: flex-end; gap: 10px;
+          margin-bottom: 16px; flex-wrap: wrap;
         }
-
         .bd-date-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 130px; }
-
         .bd-label {
-          font-size: 10px;
-          font-weight: 700;
-          color: var(--text3);
-          letter-spacing: 0.7px;
-          text-transform: uppercase;
+          font-size: 10px; font-weight: 700; color: var(--text3);
+          letter-spacing: 0.7px; text-transform: uppercase;
         }
-
         .bd-date-input {
-          height: 38px;
-          padding: 0 12px;
-          background: var(--surface);
-          border: 1px solid var(--border2);
-          border-radius: var(--radius-sm);
-          font-family: var(--mono);
-          font-size: 13px;
-          color: var(--text);
-          outline: none;
-          width: 100%;
-          transition: border-color 0.18s;
-          color-scheme: light;
+          height: 38px; padding: 0 12px;
+          background: var(--surface); border: 1px solid var(--border2);
+          border-radius: var(--radius-sm); font-family: var(--mono);
+          font-size: 13px; color: var(--text); outline: none; width: 100%;
+          transition: border-color 0.18s; color-scheme: light;
         }
-
         .bd-date-input:focus { border-color: var(--blue); }
-
         .bd-filter-actions { display: flex; gap: 8px; align-items: flex-end; flex-shrink: 0; }
-
         .bd-refresh-btn {
-          height: 38px;
-          padding: 0 14px;
-          background: var(--surface2);
-          border: 1px solid var(--border2);
-          color: var(--text2);
-          font-family: var(--font);
-          font-size: 13px;
-          font-weight: 600;
-          cursor: pointer;
-          border-radius: var(--radius-sm);
-          transition: all 0.18s;
-          white-space: nowrap;
+          height: 38px; padding: 0 14px;
+          background: var(--surface2); border: 1px solid var(--border2);
+          color: var(--text2); font-family: var(--font); font-size: 13px;
+          font-weight: 600; cursor: pointer; border-radius: var(--radius-sm);
+          transition: all 0.18s; white-space: nowrap;
         }
-
         .bd-refresh-btn:hover { border-color: var(--blue); color: var(--blue); }
-
         .bd-export-btn {
-          height: 38px;
-          padding: 0 18px;
-          background: var(--blue);
-          color: #fff;
-          border: none;
-          font-family: var(--font);
-          font-size: 13px;
-          font-weight: 700;
-          cursor: pointer;
-          border-radius: var(--radius-sm);
-          transition: all 0.18s;
-          white-space: nowrap;
+          height: 38px; padding: 0 18px;
+          background: var(--blue); color: #fff; border: none;
+          font-family: var(--font); font-size: 13px; font-weight: 700;
+          cursor: pointer; border-radius: var(--radius-sm);
+          transition: all 0.18s; white-space: nowrap;
         }
-
         .bd-export-btn:hover:not(:disabled) { background: #6fa3ff; }
         .bd-export-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-
-        /* ── Tabs ── */
         .bd-tabs {
-          display: flex;
-          gap: 2px;
-          background: var(--surface);
-          border: 1px solid var(--border);
-          padding: 3px;
-          border-radius: var(--radius-sm);
-          margin-bottom: 14px;
+          display: flex; gap: 2px;
+          background: var(--surface); border: 1px solid var(--border);
+          padding: 3px; border-radius: var(--radius-sm); margin-bottom: 14px;
         }
-
         .bd-tab {
-          flex: 1;
-          height: 32px;
-          background: transparent;
-          border: none;
-          font-family: var(--font);
-          font-size: 13px;
-          font-weight: 600;
-          color: var(--text3);
-          cursor: pointer;
-          border-radius: 6px;
-          transition: all 0.18s;
-          text-align: center;
+          flex: 1; height: 32px;
+          background: transparent; border: none;
+          font-family: var(--font); font-size: 13px; font-weight: 600;
+          color: var(--text3); cursor: pointer; border-radius: 6px;
+          transition: all 0.18s; text-align: center;
         }
-
         .bd-tab.active {
-          background: var(--surface2);
-          color: var(--text);
+          background: var(--surface2); color: var(--text);
           border: 1px solid var(--border2);
         }
-
-        /* ── Table card ── */
         .bd-table-card {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
-          overflow: hidden;
+          background: var(--surface); border: 1px solid var(--border);
+          border-radius: var(--radius); overflow: hidden;
         }
-
-        /* Desktop table */
         .bd-table-wrap { overflow-x: auto; }
-
-        .bd-table { width: 100%; border-collapse: collapse; min-width: 500px; }
-
+        .bd-table { width: 100%; border-collapse: collapse; min-width: 540px; }
         .bd-table th {
           padding: 12px 14px;
-          background: var(--surface2);
-          text-align: left;
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 0.7px;
-          color: var(--text3);
-          text-transform: uppercase;
+          background: var(--surface2); text-align: left;
+          font-size: 10px; font-weight: 700; letter-spacing: 0.7px;
+          color: var(--text3); text-transform: uppercase;
           border-bottom: 1px solid var(--border);
         }
-
         .bd-table td {
-          padding: 12px 14px;
-          font-size: 13px;
-          font-weight: 500;
-          color: var(--text);
-          border-bottom: 1px solid var(--border);
+          padding: 10px 14px; font-size: 13px; font-weight: 500;
+          color: var(--text); border-bottom: 1px solid var(--border);
           vertical-align: middle;
         }
-
         .bd-table tr:last-child td { border-bottom: none; }
         .bd-table tr:hover td { background: var(--surface2); }
-
         .bd-date-cell { font-size: 13px; font-weight: 600; color: var(--text); }
         .bd-time-cell { font-size: 11px; color: var(--text3); margin-top: 2px; font-family: var(--mono); }
-
         .bd-type-pill {
-          display: inline-flex;
-          align-items: center;
-          padding: 3px 9px;
-          border-radius: 20px;
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 0.2px;
-          white-space: nowrap;
+          display: inline-flex; align-items: center;
+          padding: 3px 9px; border-radius: 20px;
+          font-size: 11px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap;
         }
-
         .bd-cat-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          padding: 4px 10px;
-          border-radius: 20px;
-          font-size: 12px;
-          font-weight: 600;
+          display: inline-flex; align-items: center; gap: 5px;
+          padding: 4px 10px; border-radius: 20px;
+          font-size: 12px; font-weight: 600;
         }
-
+        /* ── Action buttons in table ── */
+        .bd-row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+        .bd-action-btn {
+          width: 30px; height: 30px; border-radius: 8px;
+          border: 1px solid var(--border2);
+          background: var(--surface2);
+          display: flex; align-items: center; justify-content: center;
+          font-size: 14px; cursor: pointer;
+          transition: all 0.15s;
+          flex-shrink: 0;
+        }
+        .bd-action-btn.edit:hover {
+          background: var(--blue-dim); border-color: var(--blue); color: var(--blue);
+        }
+        .bd-action-btn.del:hover {
+          background: var(--red-dim); border-color: var(--red);
+        }
         /* Mobile card list */
         .bd-card-list { display: none; }
-
         .bd-entry-card {
-          padding: 14px 16px;
-          border-bottom: 1px solid var(--border);
-          display: flex;
-          align-items: flex-start;
-          gap: 12px;
+          padding: 14px 16px; border-bottom: 1px solid var(--border);
+          display: flex; align-items: flex-start; gap: 12px;
         }
-
         .bd-entry-card:last-child { border-bottom: none; }
-
-        .bd-entry-icon {
-          width: 38px; height: 38px;
-          border-radius: 10px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 18px;
-          flex-shrink: 0;
-        }
-
         .bd-entry-body { flex: 1; min-width: 0; }
-
         .bd-entry-desc {
-          font-size: 14px;
-          font-weight: 600;
-          color: var(--text);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          margin-bottom: 3px;
+          font-size: 14px; font-weight: 600; color: var(--text);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 3px;
         }
-
-        .bd-entry-meta {
-          font-size: 11px;
-          color: var(--text3);
-          font-family: var(--mono);
-        }
-
+        .bd-entry-meta { font-size: 11px; color: var(--text3); font-family: var(--mono); }
         .bd-entry-right { text-align: right; flex-shrink: 0; }
-
         .bd-entry-amount {
-          font-family: var(--mono);
-          font-size: 14px;
-          font-weight: 500;
-          margin-bottom: 4px;
+          font-family: var(--mono); font-size: 14px; font-weight: 500; margin-bottom: 4px;
         }
-
+        .bd-entry-actions { display: flex; gap: 5px; margin-top: 6px; justify-content: flex-end; }
         /* Charts */
-        .bd-charts-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 12px;
-        }
-
+        .bd-charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .bd-chart-card {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: var(--radius);
-          padding: 18px;
+          background: var(--surface); border: 1px solid var(--border);
+          border-radius: var(--radius); padding: 18px;
         }
-
         .bd-chart-title {
-          font-size: 12px;
-          font-weight: 700;
-          color: var(--text2);
-          letter-spacing: 0.4px;
-          text-transform: uppercase;
-          margin-bottom: 16px;
+          font-size: 12px; font-weight: 700; color: var(--text2);
+          letter-spacing: 0.4px; text-transform: uppercase; margin-bottom: 16px;
         }
-
         .bd-bar-chart { display: flex; flex-direction: column; gap: 12px; }
-
         .bd-bar-row { display: flex; align-items: center; gap: 8px; }
-
         .bd-bar-label {
-          font-size: 12px;
-          font-weight: 600;
-          color: var(--text2);
-          width: 100px;
-          flex-shrink: 0;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
+          font-size: 12px; font-weight: 600; color: var(--text2);
+          width: 100px; flex-shrink: 0;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-
         .bd-bar-track {
-          flex: 1;
-          height: 6px;
-          background: var(--surface2);
-          border-radius: 99px;
-          overflow: hidden;
+          flex: 1; height: 6px; background: var(--surface2);
+          border-radius: 99px; overflow: hidden;
         }
-
         .bd-bar-fill {
-          height: 100%;
-          border-radius: 99px;
+          height: 100%; border-radius: 99px;
           transition: width 0.5s cubic-bezier(0.16,1,0.3,1);
         }
-
         .bd-bar-amount {
-          font-family: var(--mono);
-          font-size: 11px;
-          font-weight: 500;
-          color: var(--text3);
-          width: 100px;
-          text-align: right;
-          flex-shrink: 0;
+          font-family: var(--mono); font-size: 11px; font-weight: 500;
+          color: var(--text3); width: 100px; text-align: right; flex-shrink: 0;
         }
-
         .bd-month-group { margin-bottom: 14px; }
         .bd-month-group:last-child { margin-bottom: 0; }
-
         .bd-month-label {
-          font-size: 10px;
-          font-weight: 700;
-          color: var(--text3);
-          letter-spacing: 0.6px;
-          text-transform: uppercase;
-          margin-bottom: 8px;
+          font-size: 10px; font-weight: 700; color: var(--text3);
+          letter-spacing: 0.6px; text-transform: uppercase; margin-bottom: 8px;
         }
-
-        .bd-loading {
-          padding: 52px;
-          text-align: center;
-          color: var(--text3);
-          font-size: 14px;
-        }
-
-        .bd-empty {
-          padding: 48px 20px;
-          text-align: center;
-          color: var(--text3);
-          font-size: 14px;
-        }
-
-        /* ── Responsive ── */
+        .bd-loading { padding: 52px; text-align: center; color: var(--text3); font-size: 14px; }
+        .bd-empty { padding: 48px 20px; text-align: center; color: var(--text3); font-size: 14px; }
+        /* Responsive */
         @media (max-width: 640px) {
           .bd-summary-cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
           .bd-summary-amount { font-size: 13px; }
           .bd-charts-grid { grid-template-columns: 1fr; }
           .bd-bar-amount { width: 80px; font-size: 10px; }
           .bd-bar-label { width: 80px; font-size: 11px; }
-
-          /* Hide desktop table, show mobile cards */
           .bd-table-wrap { display: none; }
           .bd-card-list { display: block; }
-
           .bd-filter-bar { gap: 8px; }
           .bd-filter-actions { width: 100%; }
           .bd-refresh-btn { flex: 1; text-align: center; }
           .bd-export-btn { flex: 1; text-align: center; }
-
           .bd-main { padding: 14px 12px 60px; }
           .bd-topbar { padding: 0 12px; }
         }
-
         @media (max-width: 400px) {
           .bd-summary-amount { font-size: 12px; }
           .bd-logo { font-size: 14px; }
@@ -627,6 +670,22 @@ const BookkeepingData = () => {
       `}</style>
 
       <div className="bd-page">
+        {/* Modals */}
+        {editEntry && (
+          <EditModal
+            entry={editEntry}
+            onClose={() => setEditEntry(null)}
+            onSave={handleEdit}
+          />
+        )}
+        {deleteEntry && (
+          <DeleteModal
+            entry={deleteEntry}
+            onClose={() => setDeleteEntry(null)}
+            onConfirm={handleDelete}
+          />
+        )}
+
         {/* Topbar */}
         <div className="bd-topbar">
           <div className="bd-logo">
@@ -698,7 +757,7 @@ const BookkeepingData = () => {
           </div>
 
           {loading ? (
-            <div className="bd-loading">Loading entries…</div>
+            <div className="bd-loading">Loading entries...</div>
           ) : (
             <>
               {/* Transactions */}
@@ -713,8 +772,8 @@ const BookkeepingData = () => {
                         <table className="bd-table">
                           <thead>
                             <tr>
-                              {['Date', 'Type', 'Description', 'Category', 'Amount'].map(h => (
-                                <th key={h}>{h}</th>
+                              {['Date', 'Type', 'Description', 'Category', 'Amount', ''].map((h, i) => (
+                                <th key={i}>{h}</th>
                               ))}
                             </tr>
                           </thead>
@@ -750,12 +809,36 @@ const BookkeepingData = () => {
                                     </span>
                                   </td>
                                   <td style={{
-                                    textAlign: 'right',
-                                    fontFamily: 'var(--mono)',
-                                    fontWeight: '500',
+                                    textAlign: 'right', fontFamily: 'var(--mono)', fontWeight: '500',
                                     color: e.type === 'income' ? 'var(--blue)' : 'var(--red)',
                                   }}>
                                     {e.type === 'income' ? '+' : '−'} {Number(e.amount).toLocaleString('id-ID')}
+                                  </td>
+                                  <td>
+                                    <div className="bd-row-actions">
+                                      <button
+                                        className="bd-action-btn edit"
+                                        title="Edit"
+                                        onClick={() => setEditEntry(e)}
+                                      >
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                                        </svg>
+                                      </button>
+                                      <button
+                                        className="bd-action-btn del"
+                                        title="Delete"
+                                        onClick={() => setDeleteEntry(e)}
+                                      >
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                          <polyline points="3 6 5 6 21 6"/>
+                                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                          <line x1="10" y1="11" x2="10" y2="17"/>
+                                          <line x1="14" y1="11" x2="14" y2="17"/>
+                                        </svg>
+                                      </button>
+                                    </div>
                                   </td>
                                 </tr>
                               );
@@ -792,6 +875,22 @@ const BookkeepingData = () => {
                                 }}>
                                   {e.type === 'income' ? 'Income' : 'Expense'}
                                 </span>
+                                <div className="bd-entry-actions">
+                                  <button className="bd-action-btn edit" onClick={() => setEditEntry(e)}>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                                    </svg>
+                                  </button>
+                                  <button className="bd-action-btn del" onClick={() => setDeleteEntry(e)}>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                      <polyline points="3 6 5 6 21 6"/>
+                                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                      <line x1="10" y1="11" x2="10" y2="17"/>
+                                      <line x1="14" y1="11" x2="14" y2="17"/>
+                                    </svg>
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           );
@@ -845,17 +944,12 @@ const BookkeepingData = () => {
                       <div className="bd-bar-chart">
                         {Object.entries(categoryTotals).sort(([, a], [, b]) => b - a).map(([cat, amt]) => (
                           <div key={cat} className="bd-bar-row">
-                            <div className="bd-bar-label">
-                              {CATEGORY_LABELS[cat] || cat}
-                            </div>
+                            <div className="bd-bar-label">{CATEGORY_LABELS[cat] || cat}</div>
                             <div className="bd-bar-track">
-                              <div
-                                className="bd-bar-fill"
-                                style={{
-                                  width: `${(amt / maxCatAmount) * 100}%`,
-                                  background: CATEGORY_COLORS[cat] || '#94a3b8',
-                                }}
-                              />
+                              <div className="bd-bar-fill" style={{
+                                width: `${(amt / maxCatAmount) * 100}%`,
+                                background: CATEGORY_COLORS[cat] || '#94a3b8',
+                              }} />
                             </div>
                             <div className="bd-bar-amount">{fmt(amt)}</div>
                           </div>
