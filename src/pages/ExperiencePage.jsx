@@ -31,12 +31,12 @@ const ExperiencePage = () => {
   const getTypeColor = (type) => {
     switch(type) {
       case 'creative': return 'bg-purple-100 text-purple-700 border-purple-200';
-      case 'leadership': return 'bg-green-100 text-green-700 border-green-200';
+      case 'other': return 'bg-green-100 text-green-700 border-green-200';
       default: return 'bg-blue-100 text-blue-700 border-blue-200';
     }
   };
 
-  const categories = ['All', 'development', 'creative', 'leadership']; // Add more categories as needed
+  const categories = ['All', 'development', 'creative', 'other']; // Add more categories as needed
   
   // Filter logic
   const filteredExperiences = activeTab === 'All'
@@ -54,7 +54,7 @@ const ExperiencePage = () => {
         >
           <h1 className="text-5xl font-extrabold text-gray-900 mb-4">Work Experience</h1>
           <p className="text-xl text-gray-500 max-w-2xl">
-            A timeline of my professional journey, covering development, design, and leadership roles.
+            A timeline of my professional journey, covering development, design, and other roles.
           </p>
         </motion.div>
 

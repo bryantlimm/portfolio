@@ -29,7 +29,7 @@ const AdminDashboard = () => {
   // --- 3. PROJECTS STATE ---
   const [projects, setProjects] = useState([]);
   const [editingProjId, setEditingProjId] = useState(null); 
-  const [newProject, setNewProject] = useState({ title: '', category: 'photography', description: '', date: '' });
+  const [newProject, setNewProject] = useState({ title: '', category: 'photography', description: '', date: '', link: '' });
   const [projectFiles, setProjectFiles] = useState([]);
 
   // --- 4. EXPERIENCE STATE ---
@@ -132,7 +132,7 @@ const AdminDashboard = () => {
 
       // Get existing images if we are editing
       let imageUrls = editingProjId 
-        ? (projects.find(p => p.id === editingProjId)?.images || []) 
+        ? (projects.find(p => p.id === editingProjId)?.images || [projects.find(p => p.id === editingProjId)?.imageUrl].filter(Boolean))
         : [];
 
       // 2. LOOP THROUGH NEW FILES
@@ -153,7 +153,7 @@ const AdminDashboard = () => {
           // ---------------------------------------
 
           // Upload the COMPRESSED file
-          const fileRef = ref(storage, `projects/${Date.now()}_${file.name}`);
+          const fileRef = ref(storage, `projects/${Date.now()}_${Math.random().toString(36).slice(2)}_${file.name}`);
           await uploadBytes(fileRef, uploadFile);
           
           // Get the URL
@@ -183,7 +183,7 @@ const AdminDashboard = () => {
       }
 
       // Reset Form
-      setNewProject({ title: '', category: 'photography', description: '', date: '' });
+      setNewProject({ title: '', category: 'photography', description: '', date: '', link: '' });
       setProjectFiles([]);
 
     } catch (err) { 
@@ -195,7 +195,8 @@ const AdminDashboard = () => {
 };
   
   const handleEditProject = (p) => {
-    setNewProject(p);
+    setNewProject({ title: '', category: 'photography', description: '', date: '', link: '', ...p });
+    setProjectFiles([]);
     setEditingProjId(p.id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -318,11 +319,16 @@ const AdminDashboard = () => {
                   <option value="other">Other</option>
                 </select>
                 <input required placeholder="Date" value={newProject.date} onChange={e => setNewProject({...newProject, date: e.target.value})} className="w-full p-2 border rounded"/>
-                <input type="file" multiple onChange={(e) => setProjectFiles(Array.from(e.target.files))} className="block w-full text-sm mt-1"/>
+                <input type="url" placeholder="Project link (optional)" value={newProject.link} onChange={e => setNewProject({...newProject, link: e.target.value})} className="w-full p-2 border rounded"/>
+                <label className="block text-sm font-medium text-gray-700">Photos</label>
+                <input type="file" accept="image/*" multiple onChange={(e) => setProjectFiles(Array.from(e.target.files || []))} className="block w-full text-sm mt-1"/>
+                {editingProjId && (projects.find(p => p.id === editingProjId)?.images || [projects.find(p => p.id === editingProjId)?.imageUrl].filter(Boolean)).length > 0 && (
+                  <p className="text-xs text-gray-500">Existing photos are kept; selected photos will be added.</p>
+                )}
                 <textarea required placeholder="Description" value={newProject.description} onChange={e => setNewProject({...newProject, description: e.target.value})} className="w-full p-2 border rounded" rows="3"/>
                 <div className="flex gap-2">
                   <button disabled={loading} className="flex-1 py-2 bg-blue-600 text-white rounded font-bold hover:bg-blue-700 transition-all backdrop-blur-lg shadow-lg shadow-blue-300/30 border border-blue-500/50 disabled:opacity-50 hover:scale-105 hover:shadow-xl hover:shadow-blue-400/40 duration-300">{editingProjId ? "Update" : "Add"}</button>
-                  {editingProjId && <button type="button" onClick={()=>{setEditingProjId(null); setNewProject({title:'', category:'photography', description:'', date:''})}} className="px-3 bg-gray-200/60 rounded font-bold hover:bg-gray-200/70 transition-all backdrop-blur-lg border border-gray-300/50 shadow-lg shadow-gray-200/20 hover:scale-105 hover:shadow-md hover:shadow-gray-300/30 duration-300">Cancel</button>}
+                  {editingProjId && <button type="button" onClick={()=>{setEditingProjId(null); setProjectFiles([]); setNewProject({title:'', category:'photography', description:'', date:'', link:''})}} className="px-3 bg-gray-200/60 rounded font-bold hover:bg-gray-200/70 transition-all backdrop-blur-lg border border-gray-300/50 shadow-lg shadow-gray-200/20 hover:scale-105 hover:shadow-md hover:shadow-gray-300/30 duration-300">Cancel</button>}
                 </div>
               </form>
             </div>
@@ -355,7 +361,7 @@ const AdminDashboard = () => {
                    <select value={expForm.type} onChange={e => setExpForm({...expForm, type: e.target.value})} className="w-full p-2 border rounded">
                     <option value="development">Development</option>
                     <option value="creative">Creative</option>
-                    <option value="leadership">Leadership</option>
+                    <option value="other">Other</option>
                   </select>
                   <input required placeholder="Company" value={expForm.company} onChange={e => setExpForm({...expForm, company: e.target.value})} className="w-full p-2 border rounded"/>
                 </div>
@@ -427,7 +433,7 @@ const AdminDashboard = () => {
                    <select value={skillForm.type || 'development'} onChange={e => setSkillForm({...skillForm, type: e.target.value})} className="w-full p-2 border rounded">
                      <option value="development">Development</option>
                      <option value="creative">Creative</option>
-                     <option value="leadership">Leadership</option>
+                     <option value="other">Other</option>
                    </select>
                 </div>
                 <div>
