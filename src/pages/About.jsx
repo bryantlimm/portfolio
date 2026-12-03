@@ -64,7 +64,7 @@ const AboutPage = () => {
       </div>
 
       <div className="about-contact">
-        <a href="mailto:hello@example.com">Get in touch →</a>
+        <a href="mailto:bryantaryadi@gmail.com">Get in touch →</a>
       </div>
     </div>
   );
