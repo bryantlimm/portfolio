@@ -1,0 +1,71 @@
+/* src/components/ProjectModal.css */
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@700&family=Nunito+Sans:opsz,wght@6..12,500;6..12,800&display=swap');
+
+.pm {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(24, 21, 18, 0.75);
+  font-family: 'Avenir Next', 'Nunito Sans', sans-serif;
+}
+.pm-folder { --accent: #181512; --on-accent: #fff; display: flex; flex-direction: column; width: 100%; max-width: 1040px; }
+.pm-folder.cat-development { --accent: #1583b3; }
+.pm-folder.cat-photography { --accent: #fad489; --on-accent: #181512; }
+
+.pm-tab {
+  align-self: flex-start;
+  margin-bottom: -1px;
+  padding: 14px 64px 12px 28px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 700 13px 'Space Mono', monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, calc(100% - 40px) 0, 100% 100%, 0 100%);
+}
+
+.pm-panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  grid-template-rows: minmax(0, 1fr);
+  height: min(620px, 80vh);
+  height: min(620px, 80dvh);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.pm-no-photo { grid-template-columns: 1fr; }
+
+.pm-gallery { position: relative; min-width: 0; min-height: 0; margin: 16px; background: #181512; }
+.pm-gallery img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.pm-arrow, .pm-close { display: flex; cursor: pointer; }
+.pm-arrow { position: absolute; top: 50%; translate: 0 -50%; padding: 8px; background: #f4f5f3; border: 0; color: #181512; }
+.pm-arrow:hover { background: #fad489; }
+.pm-prev { left: 0; }
+.pm-next { right: 0; }
+.pm-count { position: absolute; bottom: 0; left: 50%; translate: -50% 0; padding: 4px 12px; background: #f4f5f3; color: #181512; font: 700 12px 'Space Mono', monospace; white-space: nowrap; }
+
+.pm-info { display: flex; flex-direction: column; align-items: flex-start; min-height: 0; overflow-y: auto; padding: 72px 28px 28px 12px; }
+.pm-no-photo .pm-info { padding-left: 28px; }
+.pm-info > * { flex-shrink: 0; }
+.pm-date { margin: 0 0 12px; font: 700 12px 'Space Mono', monospace; letter-spacing: 0.15em; text-transform: uppercase; }
+.pm-info h3 { margin: 0 0 16px; font-size: clamp(28px, 3.5vw, 44px); font-weight: 800; line-height: 1.08; overflow-wrap: anywhere; }
+.pm-desc { margin: 0 0 24px; line-height: 1.65; white-space: pre-line; }
+.pm-link { display: inline-flex; align-items: center; gap: 8px; margin-top: auto; padding: 12px 20px; background: #f4f5f3; color: #181512; font: 700 12px 'Space Mono', monospace; letter-spacing: 0.1em; text-transform: uppercase; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 12px); }
+.pm-link:hover { background: #fad489; }
+
+.pm-close { position: absolute; top: 16px; right: 16px; padding: 8px; background: var(--accent); border: 2px solid currentColor; color: inherit; }
+.pm-close:hover { background: var(--on-accent); color: var(--accent); }
+
+/* ---------- Phones: photo on top, text below ---------- */
+@media (max-width: 767px) {
+  .pm-panel { display: flex; flex-direction: column; height: 80vh; height: 80dvh; }
+  .pm-gallery { flex: none; height: 38vh; margin: 12px 12px 0; }
+  .pm-info, .pm-no-photo .pm-info { flex: 1; padding: 20px; }
+  .pm-no-photo .pm-info { padding-top: 72px; }
+  .pm-close { top: 18px; right: 18px; }
+}

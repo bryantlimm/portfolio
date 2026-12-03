@@ -1,0 +1,35 @@
+/* src/pages/ExperiencePage.css */
+.xp {
+  --blue: #1583b3;
+  --ink: #181512;
+  min-height: 100vh;
+  padding: 112px 4% 80px;
+  background: #f4f5f3;
+  color: var(--ink);
+  font-family: 'Avenir Next', 'Nunito Sans', sans-serif;
+}
+.xp-header { margin-bottom: 40px; }
+.xp-header h1 { margin: 0 0 16px; color: var(--blue); font-size: clamp(40px, 8vw, 128px); font-weight: 800; line-height: 0.98; text-transform: uppercase; }
+.xp-header p { margin: 0; max-width: 36em; font-size: 18px; line-height: 1.55; }
+
+/* ---------- Filters, shaped like folder tabs ---------- */
+.xp-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; margin-bottom: 32px; border-bottom: 3px solid var(--ink); }
+.xp-tab {
+  --accent: var(--ink);
+  --on-accent: #fff;
+  padding: 12px 36px 10px 20px;
+  background: #e6e7e4;
+  border: 0;
+  color: var(--ink);
+  font: 700 12px 'Space Mono', monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 100%, 0 100%);
+}
+.xp-tab-development { --accent: var(--blue); }
+.xp-tab-creative { --accent: #fad489; --on-accent: var(--ink); }
+.xp-tab:hover, .xp-tab[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+
+.xp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 24px; }
+.xp-message { padding: 80px 0; text-align: center; color: #777; }

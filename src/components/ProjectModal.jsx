@@ -1,143 +1,100 @@
+
 // src/components/ProjectModal.jsx
-import React from 'react';
-import { motion as Motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { motion as Motion } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { categoryClass } from '../utils/categoryClass';
+import './ProjectModal.css';
+
+const MIN_SWIPE = 50;
 
 const ProjectModal = ({ project, onClose }) => {
-  const [currentImageIndex, setCurrentImageIndex] = React.useState(0);
-  const [touchStart, setTouchStart] = React.useState(null);
-  const [touchEnd, setTouchEnd] = React.useState(null);
+  const [index, setIndex] = useState(0);
+  const [touchStart, setTouchStart] = useState(null);
+
+  const images = project?.images?.length
+    ? project.images
+    : project?.imageUrl ? [project.imageUrl] : [];
+  const count = images.length;
+
+  const next = () => count && setIndex((i) => (i + 1) % count);
+  const prev = () => count && setIndex((i) => (i - 1 + count) % count);
+
+  // Keyboard: Escape closes, arrows change photo
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight' && count) setIndex((i) => (i + 1) % count);
+      if (e.key === 'ArrowLeft' && count) setIndex((i) => (i - 1 + count) % count);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, count]);
 
   if (!project) return null;
 
-  const images = Array.isArray(project.images) && project.images.length > 0
-    ? project.images
-    : project.imageUrl ? [project.imageUrl] : [];
-  const minSwipeDistance = 50;
-
-  // Handle Carousel Navigation
-  const nextImage = (e) => {
-    if (e) e.stopPropagation();
-    setCurrentImageIndex((prev) => (prev + 1) % images.length);
-  };
-
-  const prevImage = (e) => {
-    if (e) e.stopPropagation();
-    setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
-  };
-
-  // Handle Swipe
-  const onTouchStart = (e) => {
-    setTouchEnd(null);
-    setTouchStart(e.targetTouches[0].clientX);
-  };
-
-  const onTouchMove = (e) => {
-    setTouchEnd(e.targetTouches[0].clientX);
-  };
-
-  const onTouchEnd = () => {
-    if (!touchStart || !touchEnd) return;
-    const distance = touchStart - touchEnd;
-    const isLeftSwipe = distance > minSwipeDistance;
-    const isRightSwipe = distance < -minSwipeDistance;
-    
-    if (isLeftSwipe) {
-      nextImage();
-    }
-    if (isRightSwipe) {
-      prevImage();
-    }
+  const onTouchEnd = (e) => {
+    if (touchStart === null) return;
+    const distance = touchStart - e.changedTouches[0].clientX;
+    if (distance > MIN_SWIPE) next();
+    if (distance < -MIN_SWIPE) prev();
+    setTouchStart(null);
   };
 
   return (
-    <AnimatePresence>
+    <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={onClose} className="pm">
       <Motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        initial={{ y: 60 }}
+        animate={{ y: 0 }}
+        onClick={(e) => e.stopPropagation()} // clicks inside don't close it
+        className={`pm-folder ${categoryClass(project.category)}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pm-title"
       >
-        <Motion.div 
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.9, opacity: 0 }}
-          onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside content
-          className="bg-white rounded-2xl overflow-hidden max-w-4xl w-full max-h-[90vh] flex flex-col md:flex-row shadow-2xl"
-        >
-          
-          {/* Left Side: Image Carousel */}
-          {images.length > 0 && (
+        <div className="pm-tab">✦ {project.category}</div>
+
+        <div className={`pm-panel ${count ? '' : 'pm-no-photo'}`}>
+          {count > 0 && (
             <div
-              className="w-full md:w-2/3 bg-gray-900 relative h-64 md:h-auto flex items-center justify-center group"
-              onTouchStart={onTouchStart}
-              onTouchMove={onTouchMove}
+              className="pm-gallery"
+              onTouchStart={(e) => setTouchStart(e.targetTouches[0].clientX)}
               onTouchEnd={onTouchEnd}
             >
-              <img
-                src={images[currentImageIndex]}
-                alt={`${project.title}, photo ${currentImageIndex + 1}`}
-                className="w-full h-full object-contain max-h-[60vh] md:max-h-full"
-              />
-            
-            {/* Carousel Buttons (Only show if more than 1 image) */}
-            {images.length > 1 && (
-              <>
-                <button aria-label="Previous photo" onClick={prevImage} className="absolute left-4 p-2 bg-white/10 hover:bg-white/30 rounded-full text-white backdrop-blur-md transition-all opacity-0 group-hover:opacity-100">
-                  <ChevronLeft />
-                </button>
-                <button aria-label="Next photo" onClick={nextImage} className="absolute right-4 p-2 bg-white/10 hover:bg-white/30 rounded-full text-white backdrop-blur-md transition-all opacity-0 group-hover:opacity-100">
-                  <ChevronRight />
-                </button>
-              </>
-            )}
-            
-            {/* Page Indicator */}
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
-              {images.map((_, idx) => (
-                <div key={idx} className={`w-2 h-2 rounded-full transition-colors ${idx === currentImageIndex ? 'bg-white' : 'bg-white/30'}`} />
-              ))}
-            </div>
+              <img src={images[index]} alt={`${project.title}, photo ${index + 1}`} />
+
+              {count > 1 && (
+                <>
+                  <button type="button" className="pm-arrow pm-prev" onClick={prev} aria-label="Previous photo">
+                    <ChevronLeft />
+                  </button>
+                  <button type="button" className="pm-arrow pm-next" onClick={next} aria-label="Next photo">
+                    <ChevronRight />
+                  </button>
+                  <span className="pm-count">{index + 1} / {count}</span>
+                </>
+              )}
             </div>
           )}
 
-          {/* Right Side: Info */}
-          <div className="w-full md:w-1/3 p-8 flex flex-col bg-white">
-            <div className="flex justify-between items-start mb-6">
-              <div>
-                <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">{project.category}</span>
-                <h3 className="text-2xl font-bold text-gray-900 mt-1">{project.title}</h3>
-              </div>
-              <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
-                <X className="text-gray-500" />
-              </button>
-            </div>
-
-            <div className="prose prose-sm text-gray-600 overflow-y-auto pr-2 custom-scrollbar">
-              <p>{project.description}</p>
-            </div>
+          <div className="pm-info">
+            <p className="pm-date">● {project.date}</p>
+            <h3 id="pm-title">{project.title}</h3>
+            <p className="pm-desc">{project.description}</p>
 
             {project.link && (
-              <a
-                href={project.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(event) => event.stopPropagation()}
-                className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-blue-600 hover:text-blue-800"
-              >
+              <a href={project.link} target="_blank" rel="noopener noreferrer" className="pm-link">
                 Visit project <ExternalLink size={16} />
               </a>
             )}
-
-            <div className="mt-auto pt-6 border-t border-gray-100">
-              <p className="text-xs text-gray-400 font-mono">Date: {project.date}</p>
-            </div>
           </div>
 
-        </Motion.div>
+          <button type="button" className="pm-close" onClick={onClose} aria-label="Close">
+            <X size={22} />
+          </button>
+        </div>
       </Motion.div>
-    </AnimatePresence>
+    </Motion.div>
   );
 };
 

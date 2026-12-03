@@ -25,7 +25,7 @@ const AdminDashboard = () => {
   const [heroImageFile, setHeroImageFile] = useState(null);
 
   // --- 2. ABOUT PAGE STATE (NEW) ---
-  const [aboutData, setAboutData] = useState({ title: '', description: '', imageUrl: '' });
+  const [aboutData, setAboutData] = useState({ title: '', description: '', description2: '', imageUrl: '' });
   const [aboutImageFile, setAboutImageFile] = useState(null);
 
   // --- 3. PROJECTS STATE ---
@@ -536,7 +536,7 @@ const AdminDashboard = () => {
 
         {/* --- NEW: ABOUT PAGE TAB --- */}
         {activeTab === 'about' && (
-          <div className="max-w-4xl bg-white p-8 rounded-2xl shadow-sm mx-auto flex flex-col md:flex-row gap-8">
+          <div className="max-w-6xl bg-white p-8 rounded-2xl shadow-sm mx-auto flex flex-col md:flex-row gap-8">
             <div className="flex-1 space-y-6">
                <h2 className="text-2xl font-bold">Edit About Page</h2>
                <p className="text-sm text-gray-500">This content appears on the dedicated /about page.</p>
@@ -552,14 +552,25 @@ const AdminDashboard = () => {
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1">Bio / Story</label>
-                    <textarea 
-                      value={aboutData.description} 
-                      onChange={e => setAboutData({...aboutData, description: e.target.value})} 
-                      placeholder="Tell your story here..." 
-                      className="w-full p-3 border rounded-lg bg-gray-50 h-64" 
-                    />
+                  <div className="grid lg:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-bold text-gray-700 mb-1">Bio 1</label>
+                      <textarea 
+                        value={aboutData.description || ''} 
+                        onChange={e => setAboutData({...aboutData, description: e.target.value})} 
+                        placeholder="Tell your story here..." 
+                        className="w-full p-3 border rounded-lg bg-gray-50 h-64" 
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-bold text-gray-700 mb-1">Bio 2 (optional)</label>
+                      <textarea 
+                        value={aboutData.description2 || ''} 
+                        onChange={e => setAboutData({...aboutData, description2: e.target.value})} 
+                        placeholder="Add a second part..." 
+                        className="w-full p-3 border rounded-lg bg-gray-50 h-64" 
+                      />
+                    </div>
                   </div>
                   
                   <button disabled={loading} className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-all backdrop-blur-lg shadow-lg shadow-blue-300/30 border border-blue-500/50 disabled:opacity-50 hover:scale-105 hover:shadow-xl hover:shadow-blue-400/40 duration-300">

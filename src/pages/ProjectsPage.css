@@ -1,0 +1,54 @@
+/* src/pages/ProjectsPage.css */
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@700&family=Nunito+Sans:opsz,wght@6..12,500;6..12,800&display=swap');
+
+.pp {
+  min-height: 100vh;
+  padding: 112px 4% 80px;
+  background: #f4f5f3;
+  color: #181512;
+  font-family: 'Avenir Next', 'Nunito Sans', sans-serif;
+}
+.pp h1 { margin: 0 0 40px; color: #1583b3; font-size: clamp(40px, 8vw, 128px); font-weight: 800; line-height: 0.98; text-transform: uppercase; }
+
+/* Category colors */
+.pp .cat-development { --accent: #1583b3; --on-accent: #fff; }
+.pp .cat-photography { --accent: #fad489; --on-accent: #181512; }
+.pp .cat-graphic-design,
+.pp .cat-other { --accent: #181512; --on-accent: #fff; }
+
+/* ---------- Filters ---------- */
+.pp-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px; margin-bottom: 40px; border-bottom: 3px solid #181512; }
+.pp-tab {
+  padding: 12px 36px 10px 20px;
+  background: #e6e7e4;
+  border: 0;
+  color: #181512;
+  font: 700 12px 'Space Mono', monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 100%, 0 100%);
+}
+.pp-tab:hover, .pp-tab[aria-pressed='true'] { background: var(--accent, #181512); color: var(--on-accent, #fff); }
+
+/* ---------- Folder cards ---------- */
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 32px 24px; }
+.pp-card { --accent: #181512; --on-accent: #fff; display: flex; flex-direction: column; padding: 0; background: none; border: 0; color: var(--on-accent); font-family: inherit; text-align: left; cursor: pointer; }
+.pp-card-tab {
+  align-self: flex-start;
+  max-width: 85%;
+  margin-bottom: -1px;
+  padding: 12px 48px 10px 20px;
+  background: var(--accent);
+  font: 700 11px 'Space Mono', monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, calc(100% - 32px) 0, 100% 100%, 0 100%);
+}
+.pp-card-body { display: flex; flex: 1; flex-direction: column; width: 100%; padding: 20px; background: var(--accent); }
+.pp-photo { display: block; aspect-ratio: 4 / 3; margin-bottom: 16px; overflow: hidden; background: #e6e7e4; border: 4px solid #181512; }
+.pp-photo img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s; }
+.pp-card:hover img { transform: scale(1.08); }
+.pp-title { font-size: 26px; font-weight: 800; line-height: 1.15; text-transform: uppercase; overflow-wrap: anywhere; }
+.pp-date { margin-top: 8px; font: 700 12px 'Space Mono', monospace; text-transform: uppercase; }
+.pp-message { padding: 80px 0; text-align: center; color: #777; }

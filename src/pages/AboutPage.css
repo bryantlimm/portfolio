@@ -1,0 +1,91 @@
+/* src/pages/About.css */
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@700&family=Nunito+Sans:opsz,wght@6..12,500;6..12,800&display=swap');
+
+.about {
+  min-height: 100vh;
+  overflow: hidden;
+  padding: 112px 4% 80px;
+  background: #f4f5f3;
+  color: #181512;
+  font-family: 'Avenir Next', 'Nunito Sans', sans-serif;
+}
+.about-loading { display: flex; align-items: center; justify-content: center; color: #777; }
+.about h1 {
+  margin: 0 0 48px;
+  color: #1583b3;
+  font-size: clamp(40px, 8vw, 128px);
+  font-weight: 800;
+  line-height: 0.98;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+/* One bio: photo + text. Two bios: text | photo | text */
+.about-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 560px);
+  grid-template-areas: 'photo one';
+  justify-content: center;
+  align-items: center;
+  gap: 64px;
+}
+.about-grid.has-two {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px) minmax(0, 1fr);
+  grid-template-areas: 'one photo two';
+  gap: 4vw;
+}
+.about-bio { margin: 0; font-size: 18px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+.about-bio-1 { grid-area: one; }
+.about-bio-2 { grid-area: two; }
+.has-two .about-bio-1 { align-self: start; }
+.has-two .about-bio-2 { align-self: end; }
+
+/* ---------- Polaroid + tag ---------- */
+.about-photo { grid-area: photo; position: relative; width: 100%; }
+.about-polaroid {
+  rotate: 3deg;
+  padding: 16px 16px 72px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+.about-polaroid img, .about-no-photo { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: #f4f5f3; }
+.about-no-photo { display: flex; align-items: center; justify-content: center; color: #777; }
+.about-badge {
+  position: absolute;
+  right: -28px;
+  bottom: 100px;
+  max-width: 80%;
+  padding: 14px 22px;
+  background: #fad489;
+  border: 2px solid #e4b455;
+  border-radius: 0 999px 999px 999px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.about-contact { margin-top: 64px; text-align: center; }
+.about-contact a {
+  display: inline-block;
+  padding: 14px 28px;
+  background: #1583b3;
+  border: 2px solid #1583b3;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.about-contact a:hover { background: #fad489; border-color: #e4b455; color: #181512; }
+
+/* ---------- Tablets and phones: photo first, then the text ---------- */
+@media (max-width: 999px) {
+  .about h1 { margin-bottom: 32px; }
+  .about-grid, .about-grid.has-two {
+    grid-template-columns: minmax(0, 560px);
+    grid-template-areas: 'photo' 'one' 'two';
+    gap: 32px;
+  }
+  .about-grid:not(.has-two) { grid-template-areas: 'photo' 'one'; }
+  .about-photo { justify-self: center; max-width: 380px; width: 88%; }
+  .about-badge { right: -12px; font-size: 15px; padding: 10px 16px; }
+}
