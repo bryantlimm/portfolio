@@ -294,7 +294,7 @@ const AdminDashboard = () => {
             { id: 'skills', icon: <Code size={18}/>, label: 'Skills' },
             { id: 'profile', icon: <Pencil size={18}/>, label: 'Home Hero' },
             { id: 'about', icon: <User size={18}/>, label: 'About Page' },
-            { id: 'bekasbryant', label: 'Bekas Bryant' },
+            // { id: 'bekasbryant', label: 'Bekas Bryant' },
           ].map(tab => (
             <button key={tab.id} onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-2 px-6 py-3 rounded-t-lg font-bold transition ${activeTab === tab.id ? 'bg-white text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'}`}>
@@ -550,11 +550,11 @@ const AdminDashboard = () => {
         )}
 
         {/* Bekas Bryant */}
-        {activeTab === 'bekasbryant' && (
+        {/* {activeTab === 'bekasbryant' && (
           <div className="bg-white rounded-2xl shadow p-5">
             <BekasBryantAdmin />
           </div>
-        )}
+        )} */}
       </div>
     </div>
   );
