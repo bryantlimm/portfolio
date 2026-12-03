@@ -1,0 +1,163 @@
+/* src/pages/Home.css */
+@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,800&display=swap');
+
+.hero {
+  --blue: #1583b3;
+  --yellow: #fad489;
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  min-height: 520px;
+  overflow: hidden;
+  background: #f4f5f3;
+  color: var(--blue);
+  font-family: 'Avenir Next', 'Nunito Sans', sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+/* ---------- Names ---------- */
+.hero-big {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  white-space: nowrap;
+  line-height: 1;
+  font-size: min(10.4vw, 19svh, calc(135vw / var(--name-len)));
+}
+.hero-first { top: 11%; left: 4%; }
+.hero-last  { top: 34%; right: 4%; }
+.hero-enter { display: block; }
+
+/* ---------- Outlined title ---------- */
+.hero-title {
+  position: absolute;
+  z-index: 1;
+  top: 57%;
+  left: 3.5%;
+  margin: 0;
+  line-height: 0.98;
+  font-weight: 800;
+  font-size: min(9vw, 11svh, calc(48vw / var(--title-len)));
+  color: transparent;
+  -webkit-text-stroke: 2px var(--blue);
+}
+
+/* ---------- Description ---------- */
+.hero-desc {
+  position: absolute;
+  z-index: 1;
+  right: 2.5%;
+  bottom: 4%;
+  width: 30%;
+  text-align: right;
+  font-size: clamp(14px, 1.7vw, 32px);
+  line-height: 1.2;
+}
+.hero-desc p { margin: 0; }
+
+/* ---------- Polaroid + photo (above all the text) ---------- */
+.hero-photo {
+  position: absolute;
+  z-index: 2;
+  bottom: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: min(82%, 125vw);
+  aspect-ratio: 630 / 885;
+  container-type: size; /* lets the sizes below scale with the polaroid */
+  pointer-events: none;
+}
+.hero-frame, .hero-front, .hero-cutout { position: absolute; }
+.hero-frame, .hero-front { inset: 0; }
+.hero-frame i, .hero-front i {
+  position: absolute;
+  inset: 0;
+  rotate: 4.6deg; /* tilt of the polaroid */
+  border: solid transparent;
+  border-width: 3.8cqh 3.8cqh 13cqh;
+}
+.hero-frame { z-index: 1; }
+.hero-frame i { border-color: #fff; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.08)); }
+.hero-front { z-index: 3; }
+.hero-front i { border-bottom-color: #fff; }
+
+.hero-cutout {
+  z-index: 2;
+  bottom: 10%; /* the photo's bottom edge hides behind the white strip */
+  left: -25%;
+  right: -25%;
+  height: 95%;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+.hero-cutout img {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+.hero-badge {
+  position: absolute;
+  z-index: 4;
+  top: 65%;
+  left: 78%;
+  padding: 2cqh 3cqh;
+  background: var(--yellow);
+  border: 2px solid #e4b455; 
+  border-radius: 0 999px 999px 999px;
+  color: #181512;
+  font-size: 3.4cqh;
+  font-weight: 500;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* ---------- Buttons ---------- */
+.hero-actions {
+  position: absolute;
+  z-index: 3;
+  left: 4%;
+  bottom: 4%;
+  display: flex;
+  gap: 12px;
+  font-size: 14px;
+}
+.hero-actions a {
+  padding: 12px 24px;
+  border-radius: 999px;
+  border: 2px solid var(--blue);
+  background: #f4f5f3;
+  color: var(--blue);
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.25s, color 0.25s;
+}
+.hero-actions a:first-child { background: var(--blue); color: #fff; }
+.hero-actions a:hover { background: var(--yellow); border-color: #e4b455; color: #181512; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 767px) {
+  .hero-big { font-size: min(17vw, calc(140vw / var(--name-len))); }
+  .hero-first { top: 14%; }
+  .hero-last  { top: 24%; }
+  .hero-title { top: 38%; font-size: min(13vw, calc(80vw / var(--title-len))); -webkit-text-stroke-width: 1.5px; }
+  .hero-photo { bottom: 17%; height: min(49%, 120vw); }
+  .hero-badge { left: 66%; top: 68%; }
+  .hero-desc {
+    z-index: 3;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    padding: 40px 16px 76px;
+    text-align: center;
+    font-size: 13px;
+    background: linear-gradient(transparent, #f4f5f3 40%);
+  }
+  .hero-actions { left: 50%; transform: translateX(-50%); bottom: 20px; }
+}

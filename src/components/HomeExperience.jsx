@@ -1,99 +1,121 @@
 // src/components/HomeExperience.jsx
-import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { db } from '../firebase';
 import { collection, getDocs, query } from 'firebase/firestore';
 import { MapPin, Calendar, ArrowRight } from 'lucide-react';
-import ExperienceModal from './ExperienceModal'; // Import the new modal
+import ExperienceModal from './ExperienceModal';
+import './HomeExperience.css';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const HomeExperience = () => {
   const [experiences, setExperiences] = useState([]);
-  const [selectedExp, setSelectedExp] = useState(null); // State for modal
+  const [selectedExp, setSelectedExp] = useState(null);
+  const stageRef = useRef(null);
+  const trackRef = useRef(null);
 
   useEffect(() => {
     const fetchExperience = async () => {
-      const q = query(collection(db, "experience")); 
-      const snapshot = await getDocs(q);
-      const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setExperiences(list);
+      try {
+        const snapshot = await getDocs(query(collection(db, 'experience')));
+        setExperiences(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+      } catch (error) {
+        console.error('Error fetching experience:', error);
+      }
     };
     fetchExperience();
   }, []);
 
-  const getTypeColor = (type) => {
-    switch(type) {
-      case 'creative': return 'bg-purple-100 text-purple-700 border-purple-200';
-      case 'other': return 'bg-green-100 text-green-700 border-green-200';
-      default: return 'bg-blue-100 text-blue-700 border-blue-200';
-    }
-  };
+  const shown = experiences.slice(0, 4);
+  const count = shown.length;
+
+  useLayoutEffect(() => {
+    if (!count) return;
+    const stage = stageRef.current;
+    const track = trackRef.current;
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference) and (min-height: 640px)', () => {
+      stage.classList.add('is-sliding');
+      // How far the row is wider than the screen area
+      const distance = () => Math.max(0, track.scrollWidth - track.parentElement.clientWidth);
+
+      if (distance() > 0) {
+        gsap.to(track, {
+          x: () => -distance(),
+          ease: 'none',
+          scrollTrigger: {
+            trigger: stage,
+            start: 'top top',
+            end: () => `+=${distance()}`,
+            scrub: 0.6,
+            pin: true,
+            invalidateOnRefresh: true,
+            refreshPriority: 1,
+          },
+        });
+      }
+
+      return () => stage.classList.remove('is-sliding');
+    });
+
+    ScrollTrigger.sort();
+    ScrollTrigger.refresh();
+    return () => mm.revert();
+  }, [count]);
 
   return (
-    <section className="py-20 bg-gray-50" id="experience">
-      <div className="max-w-7xl mx-auto px-4">
-        <div className="flex justify-between items-end mb-12">
-           <h2 className="text-4xl font-bold text-gray-900">Experience</h2>
-           <a href="/experience" className="text-blue-600 font-bold flex items-center gap-1 hover:gap-2 transition-all">View All <ArrowRight size={18}/></a>
+    <div id="experience">
+      <section ref={stageRef} className="exp">
+        <div className="exp-header">
+          <h2>Experience</h2>
+          <Link to="/experience">View All <ArrowRight size={18} /></Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {experiences.slice(0, 4).map((exp, index) => (
-            <motion.div 
-              layoutId={`exp-${exp.id}`}
-              key={exp.id}
-              onClick={() => setSelectedExp(exp)} // CLICK HANDLER
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-              viewport={{ once: true }}
-              className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col h-full cursor-pointer group"
-            >
-              <div className="mb-4">
-                <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${getTypeColor(exp.type)}`}>
-                  {exp.type}
-                </span>
-              </div>
+        <div className="exp-window">
+          <div ref={trackRef} className="exp-track">
+            {shown.map((exp) => (
+              <Motion.div
+                layoutId={`exp-${exp.id}`}
+                key={exp.id}
+                onClick={() => setSelectedExp(exp)}
+                className={`exp-card exp-${exp.type}`}
+              >
+                <span className="exp-type">✦ {exp.type}</span>
+                <h3>{exp.title}</h3>
+                <p className="exp-company">{exp.company}</p>
 
-              <h3 className="text-xl font-bold text-gray-900 mb-1 leading-tight group-hover:text-blue-600 transition-colors">{exp.title}</h3>
-              <p className="text-blue-600 font-medium mb-4">{exp.company}</p>
+                <div className="exp-meta">
+                  <span><MapPin size={14} /> {exp.place}</span>
+                  <span><Calendar size={14} /> {exp.period}</span>
+                </div>
 
-              <div className="flex flex-col gap-2 text-sm text-gray-500 mb-4 border-b border-gray-100 pb-4">
-                 <div className="flex items-center gap-2">
-                   <MapPin size={14} className="text-gray-400"/> {exp.place}
-                 </div>
-                 <div className="flex items-center gap-2">
-                   <Calendar size={14} className="text-gray-400"/> {exp.period}
-                 </div>
-              </div>
+                <p className="exp-desc">{exp.description}</p>
 
-              {/* Line clamp ensures only 4 lines show. The rest is hidden until clicked */}
-              <p className="text-gray-600 text-sm mb-6 flex-grow line-clamp-4">
-                {exp.description}
-              </p>
-
-              <div className="flex flex-wrap gap-2 mt-auto">
-                {Array.isArray(exp.skills) && exp.skills.slice(0, 3).map((skill, i) => (
-                  <span key={i} className="px-2 py-1 bg-gray-100 text-gray-600 text-xs font-medium rounded-md">
-                    {skill}
-                  </span>
-                ))}
-                {Array.isArray(exp.skills) && exp.skills.length > 3 && (
-                  <span className="px-2 py-1 text-gray-400 text-xs font-medium">+{exp.skills.length - 3}</span>
-                )}
-              </div>
-            </motion.div>
-          ))}
+                <div className="exp-skills">
+                  {Array.isArray(exp.skills) && exp.skills.slice(0, 3).map((skill, i) => (
+                    <span key={i}>{skill}</span>
+                  ))}
+                  {Array.isArray(exp.skills) && exp.skills.length > 3 && (
+                    <em>+{exp.skills.length - 3}</em>
+                  )}
+                </div>
+              </Motion.div>
+            ))}
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* POPUP MODAL */}
       <AnimatePresence>
         {selectedExp && (
           <ExperienceModal experience={selectedExp} onClose={() => setSelectedExp(null)} />
         )}
       </AnimatePresence>
-
-    </section>
+    </div>
   );
 };
 

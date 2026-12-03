@@ -4,13 +4,15 @@ import { auth, db, storage } from '../firebase';
 import { signOut } from 'firebase/auth';
 import { 
   doc, getDoc, setDoc, 
-  collection, addDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy 
+  collection, addDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, writeBatch 
 } from 'firebase/firestore'; 
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { useNavigate } from 'react-router-dom';
-import { Trash2, Plus, X, Pencil, Briefcase, Code, Image as ImageIcon, MapPin, User } from 'lucide-react';
+import { Trash2, Plus, X, ArrowUp, ArrowDown, Pencil, Briefcase, Code, Image as ImageIcon, MapPin, User } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
 import BekasBryantAdmin from "../components/BekasBryantAdmin";
+import { splitName } from "../utils/splitName";
+import { sortProjects } from "../utils/sortProjects";
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -19,7 +21,7 @@ const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('projects'); 
 
   // --- 1. HERO STATE ---
-  const [heroData, setHeroData] = useState({ name: '', title: '', description: '', imageUrl: '' });
+  const [heroData, setHeroData] = useState({ firstName: '', lastName: '', title: '', description: '', imageUrl: '' });
   const [heroImageFile, setHeroImageFile] = useState(null);
 
   // --- 2. ABOUT PAGE STATE (NEW) ---
@@ -31,6 +33,7 @@ const AdminDashboard = () => {
   const [editingProjId, setEditingProjId] = useState(null); 
   const [newProject, setNewProject] = useState({ title: '', category: 'photography', description: '', date: '', link: '' });
   const [projectFiles, setProjectFiles] = useState([]);
+  const [reordering, setReordering] = useState(false);
 
   // --- 4. EXPERIENCE STATE ---
   const [experiences, setExperiences] = useState([]);
@@ -51,7 +54,7 @@ const AdminDashboard = () => {
   useEffect(() => {
     // Fetch Hero
     getDoc(doc(db, "content", "hero")).then(docSnap => {
-      if (docSnap.exists()) setHeroData(docSnap.data());
+      if (docSnap.exists()) setHeroData({ ...docSnap.data(), ...splitName(docSnap.data()) });
     });
     
     // Fetch About (NEW)
@@ -59,8 +62,8 @@ const AdminDashboard = () => {
       if (docSnap.exists()) setAboutData(docSnap.data());
     });
 
-    const qProj = query(collection(db, "projects"), orderBy("date", "desc"));
-    const unsubProj = onSnapshot(qProj, (snap) => setProjects(snap.docs.map(d => ({ id: d.id, ...d.data() }))));
+    const qProj = query(collection(db, "projects"));
+    const unsubProj = onSnapshot(qProj, (snap) => setProjects(sortProjects(snap.docs.map(d => ({ id: d.id, ...d.data() })))));
 
     const qExp = query(collection(db, "experience"));
     const unsubExp = onSnapshot(qExp, (snap) => setExperiences(snap.docs.map(d => ({ id: d.id, ...d.data() }))));
@@ -85,11 +88,15 @@ const AdminDashboard = () => {
     try {
       let url = heroData.imageUrl;
       if (heroImageFile) {
-        const fileRef = ref(storage, `hero/${heroImageFile.name}`);
+        const fileRef = ref(storage, `hero/${Date.now()}_${heroImageFile.name}`);
         await uploadBytes(fileRef, heroImageFile);
         url = await getDownloadURL(fileRef);
       }
-      await setDoc(doc(db, "content", "hero"), { ...heroData, imageUrl: url });
+      // `name` is still saved in case other parts of the site read it
+      const name = `${heroData.firstName} ${heroData.lastName}`.trim();
+      await setDoc(doc(db, "content", "hero"), { ...heroData, name, imageUrl: url });
+      setHeroData(prev => ({ ...prev, imageUrl: url }));
+      setHeroImageFile(null);
       showSuccess("Home/Hero updated!");
     } catch (err) { alert(err.message); }
     setLoading(false);
@@ -167,8 +174,10 @@ const AdminDashboard = () => {
 
       // 3. SAVE DATA TO FIRESTORE
       // We ensure 'imageUrl' (thumbnail) is the first image in the list
+      // `id` and `order` are not part of the form, so editing never overwrites the position
+      const { id: _id, order: _order, ...fields } = newProject;
       const projData = { 
-        ...newProject, 
+        ...fields, 
         imageUrl: imageUrls.length > 0 ? imageUrls[0] : "", 
         images: imageUrls 
       };
@@ -202,6 +211,23 @@ const AdminDashboard = () => {
   };
   const handleDeleteProject = async (id) => {
     if(window.confirm("Delete?")) await deleteDoc(doc(db, "projects", id));
+  };
+
+  // Move a project, then save every position in one go
+  const moveProject = async (from, to) => {
+    if (to < 0 || to >= projects.length) return;
+    const list = [...projects];
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+
+    setReordering(true);
+    try {
+      const batch = writeBatch(db);
+      list.forEach((p, i) => batch.update(doc(db, "projects", p.id), { order: i }));
+      await batch.commit();
+      showSuccess("Order saved!");
+    } catch (err) { alert(err.message); }
+    setReordering(false);
   };
 
   // ==========================
@@ -332,9 +358,11 @@ const AdminDashboard = () => {
                 </div>
               </form>
             </div>
-            <div className="lg:col-span-2 grid sm:grid-cols-2 gap-4">
-              {projects.map(p => (
-                <div key={p.id} className="bg-white p-4 rounded-xl shadow-sm border flex gap-4 relative group">
+            <div className="lg:col-span-2 space-y-3 h-fit">
+              <p className="text-sm text-gray-500">Use the arrows to reorder. The first 3 appear on the home page.</p>
+              {projects.map((p, index) => (
+                <div key={p.id} className="bg-white p-4 rounded-xl shadow-sm border flex items-center gap-4">
+                  <span className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-sm font-bold ${index < 3 ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}>{index + 1}</span>
                   <img src={p.imageUrl} className="w-20 h-20 rounded bg-gray-100 object-cover"/>
                   <div className="flex-1">
                     <h3 className="font-bold">{p.title}</h3>
@@ -343,6 +371,10 @@ const AdminDashboard = () => {
                       <button onClick={() => handleEditProject(p)} className="text-blue-500 text-xs flex items-center gap-1"><Pencil size={12}/> Edit</button>
                       <button onClick={() => handleDeleteProject(p.id)} className="text-red-500 text-xs flex items-center gap-1"><Trash2 size={12}/> Del</button>
                     </div>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <button type="button" aria-label={`Move ${p.title} up`} disabled={reordering || index === 0} onClick={() => moveProject(index, index - 1)} className="p-1.5 rounded bg-gray-100 disabled:opacity-30"><ArrowUp size={16}/></button>
+                    <button type="button" aria-label={`Move ${p.title} down`} disabled={reordering || index === projects.length - 1} onClick={() => moveProject(index, index + 1)} className="p-1.5 rounded bg-gray-100 disabled:opacity-30"><ArrowDown size={16}/></button>
                   </div>
                 </div>
               ))}
@@ -476,17 +508,26 @@ const AdminDashboard = () => {
           <div className="max-w-2xl bg-white p-8 rounded-2xl shadow-sm mx-auto">
             <h2 className="text-2xl font-bold mb-6 text-center">Edit Home Hero</h2>
             <form onSubmit={handleSaveHero} className="space-y-6">
-              <div className="flex justify-center mb-6">
+              <div className="flex flex-col items-center gap-2 mb-6">
                 <div className="relative group">
-                  <img src={heroData.imageUrl || "https://via.placeholder.com/150"} className="w-32 h-32 rounded-full object-cover border-4 border-gray-100 shadow-lg"/>
-                  <label className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition">
+                  {heroImageFile || heroData.imageUrl ? (
+                    <img src={heroImageFile ? URL.createObjectURL(heroImageFile) : heroData.imageUrl} alt="Hero preview" className="w-48 h-64 object-contain object-bottom rounded-xl bg-gray-100 border-4 border-gray-100 shadow-lg"/>
+                  ) : (
+                    <div className="w-48 h-64 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 text-sm">No Image</div>
+                  )}
+                  <label className="absolute inset-0 bg-black/50 rounded-xl flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition">
                     <span className="text-white text-xs font-bold">Change</span>
-                    <input type="file" className="hidden" onChange={e => setHeroImageFile(e.target.files[0])}/>
+                    <input type="file" accept="image/png,image/webp" className="hidden" onChange={e => setHeroImageFile(e.target.files[0] || null)}/>
                   </label>
                 </div>
+                <p className="text-xs text-gray-500">Use a PNG or WebP with the background removed.</p>
               </div>
-              <input value={heroData.name} onChange={e => setHeroData({...heroData, name: e.target.value})} placeholder="Full Name" className="w-full p-3 border rounded-lg bg-gray-50 font-bold text-center text-lg"/>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <input value={heroData.firstName || ''} onChange={e => setHeroData({...heroData, firstName: e.target.value})} placeholder="First Name" className="w-full p-3 border rounded-lg bg-gray-50 font-bold text-center text-lg"/>
+                <input value={heroData.lastName || ''} onChange={e => setHeroData({...heroData, lastName: e.target.value})} placeholder="Last Name" className="w-full p-3 border rounded-lg bg-gray-50 font-bold text-center text-lg"/>
+              </div>
               <input value={heroData.title} onChange={e => setHeroData({...heroData, title: e.target.value})} placeholder="Job Title" className="w-full p-3 border rounded-lg bg-gray-50 text-center"/>
+              <input value={heroData.location ?? 'Vancouver based'} onChange={e => setHeroData({...heroData, location: e.target.value})} placeholder="Location tag (leave empty to hide)" className="w-full p-3 border rounded-lg bg-gray-50 text-center"/>
               <textarea value={heroData.description} onChange={e => setHeroData({...heroData, description: e.target.value})} placeholder="Short Intro Bio" className="w-full p-3 border rounded-lg bg-gray-50 h-32 text-center" />
               <button disabled={loading} className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-all backdrop-blur-lg shadow-lg shadow-blue-300/30 border border-blue-500/50 disabled:opacity-50 hover:scale-105 hover:shadow-xl hover:shadow-blue-400/40 duration-300">{loading ? "Saving..." : "Save Changes"}</button>
             </form>

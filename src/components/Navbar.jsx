@@ -1,21 +1,54 @@
 // src/components/Navbar.jsx
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
+import './Navbar.css';
+
+const links = [
+  { to: '/', label: 'Home' },
+  { to: '/about', label: 'About' },
+  { to: '/projects', label: 'Projects' },
+  { to: '/experience', label: 'Experience' },
+];
 
 const Navbar = () => {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  // Close the menu when the page changes (including the back button)
+  useEffect(() => setOpen(false), [pathname]);
+
+  // Close the menu with the Escape key
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
-    <nav className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-gradient-to-br from-white/80 to-gray-200/60 backdrop-blur-lg rounded-full border border-white/60 px-4 md:px-8 py-2 md:py-3 shadow-md shadow-gray-300/40 transition-all duration-300 hover:shadow-lg hover:shadow-gray-400/50 hover:backdrop-blur-xl">
-      <div className="flex items-center justify-between gap-4 md:gap-8">
-        {/* Logo / Name */}
-        <Link to="/" className="text-lg md:text-xl font-bold text-blue-600">
-            Bryant
+    <nav className="nav">
+      <div className="nav-bar">
+        <Link to="/" className="nav-logo" onClick={() => setOpen(false)}>
+          Bryant
         </Link>
 
-        {/* Navigation Links */}
-        <div className="flex gap-4 md:gap-8 text-gray-600 font-medium text-sm md:text-base">
-          <Link to="/" className="hover:text-blue-600 transition">Home</Link>
-          <Link to="/about" className="hover:text-blue-600 transition">About</Link>
-          <Link to="/projects" className="hover:text-blue-600 transition">Projects</Link>
-          <Link to="/experience" className="hover:text-blue-600 transition">Experience</Link>
+        <button
+          type="button"
+          className="nav-toggle"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="nav-links"
+          aria-label={open ? 'Close menu' : 'Open menu'}
+        >
+          {open ? <X size={28} /> : <Menu size={28} />}
+        </button>
+
+        <div id="nav-links" className={`nav-links ${open ? 'is-open' : ''}`}>
+          {links.map(({ to, label }) => (
+            <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)}>
+              {label}
+            </NavLink>
+          ))}
         </div>
       </div>
     </nav>

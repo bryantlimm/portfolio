@@ -1,99 +1,159 @@
 // src/pages/Home.jsx
-import React, { useState, useEffect } from 'react'; // Import useState & useEffect
-import { motion } from 'framer-motion';
-import { db } from '../firebase'; // Import DB
-import { doc, getDoc } from 'firebase/firestore'; // Import Firestore tools
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { db } from '../firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import HomeProjects from '../components/HomeProjects';
 import HomeExperience from '../components/HomeExperience';
 import HomeSkills from '../components/HomeSkills';
-import Footer from '../components/Footer';
+import { splitName } from '../utils/splitName';
+import './Home.css';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const Home = () => {
-  // 1. Create State to hold the data
-  const [hero, setHero] = useState({
-    name: "Bryant Aryadi",
-    title: "Full Stack Developer",
-    description: ""
-  });
+  const [hero, setHero] = useState({ title: '', description: '', imageUrl: '' });
+  const [fetched, setFetched] = useState(false);
+  const [imageReady, setImageReady] = useState(false);
+  const heroRef = useRef(null);
 
-  // 2. Fetch from Firebase
   useEffect(() => {
     const fetchHero = async () => {
       try {
-        const docRef = doc(db, "content", "hero");
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          setHero(docSnap.data());
-        }
+        const docSnap = await getDoc(doc(db, 'content', 'hero'));
+        if (docSnap.exists()) setHero(docSnap.data());
       } catch (err) {
-        console.error("Error fetching hero:", err);
+        console.error('Error fetching hero:', err);
+      } finally {
+        setFetched(true);
       }
     };
     fetchHero();
   }, []);
 
+  const stored = splitName(hero);
+  const firstName = stored.firstName || (fetched ? 'Bryant' : '');
+  const lastName = stored.lastName || (!stored.firstName && fetched ? 'Aryadi' : '');
+  const title = hero.title || (fetched ? 'Full Stack Developer' : '');
+  const titleWords = title.split(/\s+/).filter(Boolean);
+  // Editable in Admin. Saving it empty hides the tag.
+  const badge = hero.location ?? (fetched ? 'Vancouver based' : '');
+
+  // Used by the CSS to shrink long words so they still fit on screen
+  const vars = {
+    '--name-len': Math.max(firstName.length, lastName.length, 8),
+    '--title-len': Math.max(...titleWords.map((w) => w.length), 6),
+  };
+
+  // Start animating only once the text AND the photo are ready
+  const ready = fetched && (!hero.imageUrl || imageReady);
+
+  useLayoutEffect(() => {
+    if (!ready) return;
+
+    const ctx = gsap.context(() => {
+      const mm = gsap.matchMedia();
+
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        // --- ENTRANCE (animates the inner .hero-enter elements) ---
+        gsap
+          .timeline({ defaults: { duration: 1.1, ease: 'power4.out' } })
+          .from('.hero-first .hero-enter', { xPercent: -40, autoAlpha: 0 })
+          .from('.hero-last .hero-enter', { xPercent: 40, autoAlpha: 0 }, '<0.12')
+          .from('.hero-frame, .hero-front', { y: 80, autoAlpha: 0 }, '<0.1')
+          .from('.hero-photo .hero-enter', { y: 120, autoAlpha: 0 }, '<0.15')
+          .from('.hero-title .hero-enter', { y: 60, autoAlpha: 0, stagger: 0.1 }, '<0.25')
+          .from('.hero-desc .hero-enter, .hero-actions', { y: 30, autoAlpha: 0 }, '<0.2')
+          .from('.hero-badge', { scale: 0, autoAlpha: 0, ease: 'back.out(2)', duration: 0.6 }, '<0.3');
+
+        // --- SCROLL (animates the outer wrappers, so the two never conflict) ---
+        // Distance needed to move an element's center to the screen's center
+        const toCenter = (selector, strength) => () => {
+          const el = heroRef.current.querySelector(selector);
+          const center = el.offsetLeft + el.offsetWidth / 2;
+          return (heroRef.current.offsetWidth / 2 - center) * strength;
+        };
+
+        const tl = gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: {
+            trigger: heroRef.current,
+            start: 'top top',
+            end: '+=120%',   // bigger number = slower slide
+            scrub: 1,        // smooth catch-up
+            pin: true,
+            refreshPriority: 3, // measured before the sections below
+            invalidateOnRefresh: true,
+          },
+        });
+
+        ['.hero-first', '.hero-last', '.hero-title'].forEach((s) => {
+          tl.to(s, { x: toCenter(s, 0.9) }, 0);
+        });
+
+        // On phones the description stays put so it remains readable
+        if (window.matchMedia('(min-width: 768px)').matches) {
+          tl.to('.hero-desc', { x: toCenter('.hero-desc', 0.9) }, 0);
+        }
+      });
+    }, heroRef);
+
+    ScrollTrigger.sort();
+    ScrollTrigger.refresh();
+    return () => ctx.revert();
+  }, [ready, firstName, lastName, title]);
+
   return (
     <div className="pb-0">
-      <div className="max-w-6xl mx-auto px-4 pt-32 pb-16">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-12">
-          
-          {/* Text Side (Using the State variables!) */}
-          <div className="md:w-1/2">
-            <motion.span 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-blue-600 font-bold tracking-wider uppercase mb-2 block"
-            >
-              {hero.title} 
-            </motion.span>
-            
-            <motion.h1 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="text-5xl md:text-7xl font-extrabold text-gray-900 mb-6 leading-tight"
-            >
-              Hi, I'm <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">
-                {hero.name} 
-              </span>
-            </motion.h1>
+      <section
+        ref={heroRef}
+        className="hero"
+        style={{ ...vars, visibility: ready ? 'visible' : 'hidden' }}
+      >
+        <h1 aria-label={`${firstName} ${lastName}`}>
+          <span className="hero-big hero-first" aria-hidden="true">
+            <span className="hero-enter">{firstName}</span>
+          </span>
+          <span className="hero-big hero-last" aria-hidden="true">
+            <span className="hero-enter">{lastName}</span>
+          </span>
+        </h1>
 
-            <motion.p 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="text-xl text-gray-600 mb-8 leading-relaxed"
-            >
-              {hero.description}
-            </motion.p>
+        <h2 className="hero-title">
+          {titleWords.map((word, i) => (
+            <span key={`${word}-${i}`} className="hero-enter">{word}</span>
+          ))}
+        </h2>
 
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              className="flex gap-4"
-            >
-              <a href="#projects" className="px-8 py-3 bg-blue-600 text-white rounded-full font-bold hover:bg-blue-700 transition-all backdrop-blur-lg shadow-lg shadow-blue-300/30 border border-blue-500/50 hover:scale-105 hover:shadow-xl hover:shadow-blue-400/40 duration-300">
-                View Work
-              </a>
-              <a href="#footer" className="px-8 py-3 bg-gradient-to-br from-white/80 to-gray-200/60 text-gray-700 rounded-full font-bold hover:from-white/90 hover:to-gray-200/70 transition-all backdrop-blur-lg border border-white/60 shadow-md shadow-gray-300/40 hover:scale-105 hover:shadow-lg hover:shadow-gray-400/50 duration-300">
-                Contact Me
-              </a>
-            </motion.div>
-          </div>
-
-          {/* Image Side (We will make this dynamic next!) */}
-          <div className="md:w-1/2 flex justify-center relative">
-            <img 
-              src={hero.imageUrl || "https://via.placeholder.com/400"} 
-              alt="Profile" 
-              className="w-80 h-80 md:w-96 md:h-96 object-cover z-10" 
-            />
-          </div>
+        <div className="hero-desc">
+          <p className="hero-enter">{hero.description}</p>
         </div>
-      </div>
-      
+
+        {/* Polaroid: frame behind the photo, bottom strip and tag in front */}
+        <div className="hero-photo">
+          <div className="hero-frame" aria-hidden="true"><i /></div>
+          <div className="hero-cutout">
+            {hero.imageUrl && (
+              <img
+                className="hero-enter"
+                src={hero.imageUrl}
+                alt={`${firstName} ${lastName}`}
+                onLoad={() => setImageReady(true)}
+                onError={() => setImageReady(true)}
+              />
+            )}
+          </div>
+          <div className="hero-front" aria-hidden="true"><i /></div>
+          {badge && <span className="hero-badge">{badge}</span>}
+        </div>
+
+        <div className="hero-actions">
+          <a href="#projects">View Work</a>
+          <a href="#footer">Contact Me</a>
+        </div>
+      </section>
+
       <HomeProjects />
       <HomeExperience />
       <HomeSkills />

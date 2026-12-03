@@ -1,0 +1,58 @@
+/* src/components/Navbar.css */
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@700&family=Nunito+Sans:opsz,wght@6..12,800&display=swap');
+
+.nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: #f4f5f3; /* same as the page, so only the text stands out */
+}
+.nav-bar { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 4vw; }
+
+.nav-logo {
+  color: #1583b3;
+  font: 800 24px 'Avenir Next', 'Nunito Sans', sans-serif;
+  text-transform: uppercase;
+}
+
+.nav-links { display: flex; gap: 40px; }
+.nav-links a {
+  color: #181512;
+  font: 700 13px 'Space Mono', monospace;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  transition: color 0.2s;
+}
+.nav-links a:hover, .nav-links a.active { color: #1583b3; }
+
+.nav-toggle { display: none; }
+
+/* ---------- Phones: hamburger menu ---------- */
+@media (max-width: 767px) {
+  .nav-toggle {
+    display: flex;
+    padding: 8px;
+    margin-right: -8px;
+    background: none;
+    border: 0;
+    color: #181512;
+    cursor: pointer;
+  }
+  .nav-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    gap: 0;
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
+    padding-bottom: 12px;
+    background: #f4f5f3;
+  }
+  .nav-links.is-open { display: flex; }
+  .nav-links a { padding: 16px 4vw; }
+}
