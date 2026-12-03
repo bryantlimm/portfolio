@@ -4,7 +4,7 @@ import { Github, Linkedin, Instagram, Mail, Twitter } from 'lucide-react';
 
 const Footer = () => {
   return (
-    <footer className="bg-[#1583b3] text-white py-12 border-t border-gray-800" id="footer">
+    <footer className="bg-[#1583b3] text-white py-12 border-t "id="footer">
       <div className="max-w-6xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-6">
         
         {/* Left: Name & Copyright */}
