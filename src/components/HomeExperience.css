@@ -10,15 +10,6 @@
   color: var(--ink);
   font-family: 'Avenir Next', 'Nunito Sans', sans-serif;
 }
-.exp.is-sliding {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  height: 100vh;
-  height: 100svh;
-  padding-top: 80px; /* navbar space */
-  padding-bottom: 24px;
-}
 .exp-header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-end; margin-bottom: 32px; }
 .exp-header h2 { margin: 0; color: var(--blue); font-size: clamp(40px, 6vw, 96px); font-weight: 800; line-height: 1; text-transform: uppercase; }
 .exp-header a { display: flex; align-items: center; gap: 6px; color: var(--blue); font: 700 14px 'Space Mono', monospace; text-transform: uppercase; }

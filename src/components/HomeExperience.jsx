@@ -39,26 +39,24 @@ const HomeExperience = () => {
     const track = trackRef.current;
     const mm = gsap.matchMedia();
 
-    mm.add('(prefers-reduced-motion: no-preference) and (min-height: 640px)', () => {
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
       stage.classList.add('is-sliding');
       // How far the row is wider than the screen area
       const distance = () => Math.max(0, track.scrollWidth - track.parentElement.clientWidth);
 
-      if (distance() > 0) {
-        gsap.to(track, {
-          x: () => -distance(),
-          ease: 'none',
-          scrollTrigger: {
-            trigger: stage,
-            start: 'top top',
-            end: () => `+=${distance()}`,
-            scrub: 0.6,
-            pin: true,
-            invalidateOnRefresh: true,
-            refreshPriority: 1,
-          },
-        });
-      }
+      // No pinning: the page keeps scrolling while the cards move left
+      gsap.to(track, {
+        x: () => -distance(),
+        ease: 'none',
+        scrollTrigger: {
+          trigger: track.parentElement,
+          start: 'top 50%', // starts when the top of the cards is near the bottom of the screen
+          end: 'top 15%',   // finishes when it is near the top (lower number = slower slide)
+          scrub: 0.6,
+          invalidateOnRefresh: true,
+          refreshPriority: 1,
+        },
+      });
 
       return () => stage.classList.remove('is-sliding');
     });
